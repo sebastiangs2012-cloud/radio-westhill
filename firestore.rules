@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedStationOwner() {
+      return isSignedIn()
+        && request.auth.token.email == 'sebastiangs2012@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidListenerComment(data) {
+      return data.keys().hasAll(['authorName', 'message', 'createdAt'])
+        && data.keys().hasOnly(['authorName', 'message', 'episodeCode', 'episodeTitle', 'createdAt'])
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 50
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 500
+        && (!('episodeCode' in data) || (data.episodeCode is string && data.episodeCode.size() <= 16))
+        && (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 120))
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidLiveRadioConfig(data) {
+      return data.keys().hasAll(['isLive', 'streamUrl', 'showTitle', 'hostName', 'updatedAt'])
+        && data.keys().hasOnly(['isLive', 'streamUrl', 'showTitle', 'hostName', 'updatedAt'])
+        && data.isLive is bool
+        && data.streamUrl is string
+        && data.streamUrl.size() <= 300
+        && (data.streamUrl == '' || data.streamUrl.matches('^https?://.*$'))
+        && data.showTitle is string
+        && data.showTitle.size() >= 1
+        && data.showTitle.size() <= 80
+        && data.hostName is string
+        && data.hostName.size() >= 1
+        && data.hostName.size() <= 60
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /listener_comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isValidId(commentId) && isValidListenerComment(incoming());
+      allow update: if false;
+      allow delete: if isValidId(commentId) && isVerifiedStationOwner();
+    }
+
+    match /radio_status/{statusId} {
+      allow get: if statusId == 'live';
+      allow list: if false;
+      allow create: if statusId == 'live' && isVerifiedStationOwner() && isValidLiveRadioConfig(incoming());
+      allow update: if statusId == 'live' && isVerifiedStationOwner() && isValidLiveRadioConfig(incoming());
+      allow delete: if statusId == 'live' && isVerifiedStationOwner();
+    }
+  }
+}

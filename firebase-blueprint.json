@@ -46,17 +46,17 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["webrtc", "zeno"],
-          "description": "Active broadcast mode: direct browser WebRTC or external Zeno.fm stream."
+          "enum": ["youtube", "webrtc", "zeno"],
+          "description": "Active broadcast mode: YouTube Live embed, direct browser WebRTC, or external Zeno.fm stream."
         },
         "sessionId": {
           "type": "string",
-          "description": "Active WebRTC broadcast session identifier (empty when off-air or in zeno mode).",
+          "description": "Active WebRTC broadcast session identifier (empty when off-air or in youtube/zeno mode).",
           "maxLength": 80
         },
         "streamUrl": {
           "type": "string",
-          "description": "Public Zeno.fm HTTP/HTTPS stream URL (empty in webrtc mode).",
+          "description": "Public YouTube Live or Zeno.fm HTTP/HTTPS stream URL (empty in webrtc mode).",
           "maxLength": 300
         },
         "showTitle": {

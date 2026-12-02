@@ -64,7 +64,7 @@ service cloud.firestore {
           'updatedAt'
         ])
         && data.isLive is bool
-        && data.mode in ['webrtc', 'zeno']
+        && data.mode in ['youtube', 'webrtc', 'zeno']
         && data.sessionId is string
         && data.sessionId.size() <= 80
         && (data.sessionId == '' || data.sessionId.matches('^[a-zA-Z0-9_\\-]+$'))

@@ -11,9 +11,9 @@
 
 ### B. `radio_status/{statusId}` (`statusId == 'live'`)
 1. Only `statusId == 'live'` is accessible; `list` is forbidden.
-2. Public `get` allowed so any listener can detect live broadcasts (`webrtc` or `zeno`).
+2. Public `get` allowed so any listener can detect live broadcasts (`youtube`, `webrtc`, or `zeno`).
 3. Create, update, and delete are strictly restricted to the verified station owner (`email_verified == true`).
-4. Strict keys: `['isLive', 'mode', 'sessionId', 'streamUrl', 'showTitle', 'hostName', 'listenerCount', 'updatedAt']`, `mode` in `['webrtc', 'zeno']`, `listenerCount` integer `0..500`, `updatedAt == request.time`.
+4. Strict keys: `['isLive', 'mode', 'sessionId', 'streamUrl', 'showTitle', 'hostName', 'listenerCount', 'updatedAt']`, `mode` in `['youtube', 'webrtc', 'zeno']`, `listenerCount` integer `0..500`, `updatedAt == request.time`.
 
 ### C. `radio_status/live/listeners/{listenerId}`
 1. `isValidId(listenerId)` (`1..128` safe chars) enforced on single-document operations.

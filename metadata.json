@@ -1,0 +1,6 @@
+{
+  "name": "NeonVox",
+  "description": "Jukebox animada retro de neón conectada a Google Drive para explorar y reproducir podcasts mediante códigos QR.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": []
+}

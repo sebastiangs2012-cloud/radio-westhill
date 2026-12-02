@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "ListenerComment": {
+      "title": "ListenerComment",
+      "description": "Public listener comment posted below the Radio Westhill jukebox without requiring sign-in.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "description": "Display name entered by the listener.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "message": {
+          "type": "string",
+          "description": "Public comment text from the listener.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "episodeCode": {
+          "type": "string",
+          "description": "Optional jukebox code or live radio tag active when posting.",
+          "maxLength": 16
+        },
+        "episodeTitle": {
+          "type": "string",
+          "description": "Optional title of the podcast, MP4, or live show active when posting.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp."
+        }
+      },
+      "required": ["authorName", "message", "createdAt"]
+    },
+    "LiveRadioConfig": {
+      "title": "LiveRadioConfig",
+      "description": "Shared live station state (browser WebRTC live broadcast or external Zeno.fm stream) published by the station owner.",
+      "type": "object",
+      "properties": {
+        "isLive": {
+          "type": "boolean",
+          "description": "Whether the station is currently broadcasting live."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["webrtc", "zeno"],
+          "description": "Active broadcast mode: direct browser WebRTC or external Zeno.fm stream."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Active WebRTC broadcast session identifier (empty when off-air or in zeno mode).",
+          "maxLength": 80
+        },
+        "streamUrl": {
+          "type": "string",
+          "description": "Public Zeno.fm HTTP/HTTPS stream URL (empty in webrtc mode).",
+          "maxLength": 300
+        },
+        "showTitle": {
+          "type": "string",
+          "description": "Live program title.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Live show host or booth name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "listenerCount": {
+          "type": "integer",
+          "description": "Current connected live listeners count."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned update timestamp."
+        }
+      },
+      "required": [
+        "isLive",
+        "mode",
+        "sessionId",
+        "streamUrl",
+        "showTitle",
+        "hostName",
+        "listenerCount",
+        "updatedAt"
+      ]
+    },
+    "WebRtcListenerSignal": {
+      "title": "WebRtcListenerSignal",
+      "description": "Ephemeral WebRTC SDP signaling document connecting a public listener to the active owner broadcast session.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Must match the currently active live broadcast sessionId.",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "offerSdp": {
+          "type": "string",
+          "description": "Listener WebRTC SDP offer containing bundled ICE candidates.",
+          "minLength": 20,
+          "maxLength": 16000
+        },
+        "answerSdp": {
+          "type": "string",
+          "description": "Broadcaster WebRTC SDP answer containing bundled ICE candidates.",
+          "minLength": 20,
+          "maxLength": 16000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned listener offer timestamp."
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned broadcaster answer timestamp."
+        }
+      },
+      "required": ["sessionId", "offerSdp", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/listener_comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/ListenerComment"
+      },
+      "description": "Public guest comments posted by listeners below the jukebox."
+    },
+    "/radio_status/{statusId}": {
+      "schema": {
+        "$ref": "#/entities/LiveRadioConfig"
+      },
+      "description": "Shared live station configuration document (statusId='live') writable only by the verified owner."
+    },
+    "/radio_status/{statusId}/listeners/{listenerId}": {
+      "schema": {
+        "$ref": "#/entities/WebRtcListenerSignal"
+      },
+      "description": "WebRTC SDP signaling subcollection under /radio_status/live for serverless live audio streaming."
+    }
+  }
+}

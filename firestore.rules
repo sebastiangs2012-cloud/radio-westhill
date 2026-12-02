@@ -1,0 +1,144 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedStationOwner() {
+      return isSignedIn()
+        && request.auth.token.email == 'sebastiangs2012@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidListenerComment(data) {
+      return data.keys().hasAll(['authorName', 'message', 'createdAt'])
+        && data.keys().hasOnly(['authorName', 'message', 'episodeCode', 'episodeTitle', 'createdAt'])
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 50
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 500
+        && (!('episodeCode' in data) || (data.episodeCode is string && data.episodeCode.size() <= 16))
+        && (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 120))
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidLiveRadioConfig(data) {
+      return data.keys().hasAll([
+          'isLive',
+          'mode',
+          'sessionId',
+          'streamUrl',
+          'showTitle',
+          'hostName',
+          'listenerCount',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'isLive',
+          'mode',
+          'sessionId',
+          'streamUrl',
+          'showTitle',
+          'hostName',
+          'listenerCount',
+          'updatedAt'
+        ])
+        && data.isLive is bool
+        && data.mode in ['webrtc', 'zeno']
+        && data.sessionId is string
+        && data.sessionId.size() <= 80
+        && (data.sessionId == '' || data.sessionId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && data.streamUrl is string
+        && data.streamUrl.size() <= 300
+        && (data.streamUrl == '' || data.streamUrl.matches('^https?://.*$'))
+        && data.showTitle is string
+        && data.showTitle.size() >= 1
+        && data.showTitle.size() <= 80
+        && data.hostName is string
+        && data.hostName.size() >= 1
+        && data.hostName.size() <= 60
+        && data.listenerCount is int
+        && data.listenerCount >= 0
+        && data.listenerCount <= 500
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidWebRtcListener(data) {
+      return data.keys().hasAll(['sessionId', 'offerSdp', 'createdAt'])
+        && data.keys().hasOnly(['sessionId', 'offerSdp', 'answerSdp', 'createdAt', 'answeredAt'])
+        && data.sessionId is string
+        && data.sessionId.size() >= 4
+        && data.sessionId.size() <= 80
+        && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.offerSdp is string
+        && data.offerSdp.size() >= 20
+        && data.offerSdp.size() <= 16000
+        && (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() >= 20 && data.answerSdp.size() <= 16000))
+        && data.createdAt is timestamp
+        && (!('answeredAt' in data) || data.answeredAt is timestamp);
+    }
+
+    match /listener_comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isValidId(commentId) && isValidListenerComment(incoming());
+      allow update: if false;
+      allow delete: if isValidId(commentId) && isVerifiedStationOwner();
+    }
+
+    match /radio_status/{statusId} {
+      allow get: if statusId == 'live';
+      allow list: if false;
+      allow create: if statusId == 'live' && isVerifiedStationOwner() && isValidLiveRadioConfig(incoming());
+      allow update: if statusId == 'live' && isVerifiedStationOwner() && isValidLiveRadioConfig(incoming());
+      allow delete: if statusId == 'live' && isVerifiedStationOwner();
+
+      match /listeners/{listenerId} {
+        allow get: if statusId == 'live' && isValidId(listenerId);
+        allow list: if statusId == 'live' && isVerifiedStationOwner() && request.query.limit <= 50;
+        allow create: if statusId == 'live'
+          && isValidId(listenerId)
+          && isValidWebRtcListener(incoming())
+          && !('answerSdp' in incoming())
+          && !('answeredAt' in incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/radio_status/live).data.isLive == true
+          && get(/databases/$(database)/documents/radio_status/live).data.mode == 'webrtc'
+          && incoming().sessionId == get(/databases/$(database)/documents/radio_status/live).data.sessionId;
+        allow update: if statusId == 'live'
+          && isValidId(listenerId)
+          && isVerifiedStationOwner()
+          && isValidWebRtcListener(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['answerSdp', 'answeredAt'])
+          && 'answerSdp' in incoming()
+          && 'answeredAt' in incoming()
+          && incoming().answeredAt == request.time
+          && incoming().sessionId == existing().sessionId
+          && incoming().offerSdp == existing().offerSdp
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if statusId == 'live' && isValidId(listenerId) && isVerifiedStationOwner();
+      }
+    }
+  }
+}
